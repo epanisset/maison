@@ -16,11 +16,11 @@ Deno.serve(async (req) => {
   });
   if (!who.ok || (await who.json()).email !== FAMILLE) return reply({ error: 'non autorisé' }, 401);
 
-  const { envie = '', connus = [], mois = '' } = await req.json();
-  const prompt = `Propose 3 recettes familiales salées (des plats), prêtes en 20 à 30 minutes au total, en français, de saison (mois ${mois}, France).
+  const { envie = '', connus = [], mois = '', express = true } = await req.json();
+  const prompt = `Propose 3 recettes familiales salées (des plats), ${express ? 'express : prêtes en 30 minutes maximum au total' : 'sans limite de temps (mijotés et longues cuissons bienvenus)'}, en français, de saison (mois ${mois}, France).
 Elles sont partagées avec un jeune enfant qui mange de tout : pas de sel ni de cube de bouillon pour l'enfant (saler les assiettes adultes à part), pas de fruits à coque entiers, d'œuf, de viande ou de poisson crus, de fromage au lait cru, d'alcool ni de piment ; préciser dans les étapes ce qu'il faut couper petit.
 Demande : ${String(envie).slice(0, 300) || 'aucune contrainte'}. Évite ces plats déjà connus : ${[].concat(connus).join(', ').slice(0, 2000)}.
-Quantités pour 2 adultes et 1 enfant. Réponds uniquement en JSON : [{"nom":"","ingredients":["200 g riz","2 carottes"],"etapes":"2 phrases courtes"}]. Ingrédients au format "quantité unité nom", unités g, kg, ml, cl, l, cs, cc ou aucune.`;
+Quantités pour 2 adultes et 1 enfant. Réponds uniquement en JSON : [{"nom":"","ingredients":["200 g riz","2 carottes"],"etapes":"Temps total, puis une étape courte par ligne"}]. Ingrédients au format "quantité unité nom", unités g, kg, ml, cl, l, cs, cc ou aucune.`;
 
   const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash';
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
