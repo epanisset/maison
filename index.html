@@ -19,7 +19,7 @@ button{cursor:pointer;font-weight:700}.pri{background:var(--acc);color:var(--on)
 #weekbar{background:var(--card);border-radius:999px;padding:4px;box-shadow:0 6px 18px #0002;font-weight:700}#weekbar button{border:0;border-radius:999px;background:var(--soft);width:44px}
 .card{background:var(--card);border-radius:20px;padding:14px;margin:12px 0;box-shadow:0 2px 10px #0000000d}
 .row{display:flex;gap:8px;align-items:center;margin:8px 0}.grow{flex:1;min-width:0}.mut{color:var(--mut);font-size:.85rem}
-.del{border:0;background:none;color:var(--mut);padding:4px 8px}h2{font:600 1.1rem Fraunces,serif;margin:0 0 6px;text-transform:capitalize;color:var(--acc)}
+.del{border:0;background:none;color:var(--mut);padding:4px 8px}h2{font:600 1.1rem Fraunces,serif;margin:0 0 6px;color:var(--acc)}h2::first-letter{text-transform:uppercase}
 .done{text-decoration:line-through;color:var(--mut)}input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}
 nav{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;max-width:616px;margin:auto;display:flex;gap:4px;padding:6px;background:var(--card);border-radius:999px;box-shadow:0 8px 28px #0003}
 nav button{flex:1;border:0;border-radius:999px;background:none;color:var(--mut)}nav button.sel{background:var(--head);color:#fff}
@@ -149,7 +149,7 @@ $('fs').onsubmit=async e=>{e.preventDefault();if(!sb)return;$('sbtn').disabled=t
  try{const {data:out,error}=await sb.functions.invoke('idees',{body:{envie:$('senv').value,connus:Object.values(S.recettes).map(r=>r.nom),mois:new Date().getMonth()+1}});if(error)throw error;
   ideas=(Array.isArray(out)?out:[]).filter(r=>r&&r.nom&&Array.isArray(r.ingredients)).map(r=>({nom:String(r.nom),ingredients:r.ingredients.map(String),etapes:String(r.etapes||'')}));
   $('smsg').textContent=ideas.length?'':'Aucune idée reçue, réessaie.';drawIdeas()}
- catch(err){$('smsg').textContent=err.context?.status===429?'Quota Gemini atteint, réessaie plus tard.':'Échec, réessaie.'}
+ catch(err){$('smsg').textContent=err.context?.status===429?'Quota Gemini atteint, réessaie plus tard.':`Échec (code ${err.context?.status??'réseau'}), réessaie.`}
  $('sbtn').disabled=false};
 const shopText=only=>byStore(shopItems()).filter(([st])=>!only||st===only).map(([st,l])=>[st.toUpperCase(),...l.filter(([k,i])=>S.coches[S.week+'_'+k]?.sig!==i.q+i.u).map(([,i])=>'- '+label(i))]).filter(x=>x.length>1).map(x=>x.join('\n')).join('\n\n');
 $('copy').onclick=()=>copyText($('copy'),shopText());
