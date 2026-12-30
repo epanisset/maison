@@ -28,7 +28,7 @@ textarea{width:100%}#note{color:var(--mut);margin-top:10px}#login{max-width:420p
 </head>
 <body>
 <header><h1>La semaine à la maison</h1></header>
-<div id="login"><form id="flog" class="card"><h2>Bienvenue</h2><input id="pw" type="password" placeholder="Mot de passe familial" style="width:100%" autocomplete="current-password" required><div class="row"><button class="pri grow">Entrer</button></div><div class="mut" id="lmsg" role="status"></div></form></div>
+<div id="login"><form id="flog" class="card"><h2>Bienvenue</h2><input id="who" placeholder="Identifiant du foyer (vide = compte famille)" style="width:100%;margin-bottom:8px" autocapitalize="none" autocomplete="username"><input id="pw" type="password" placeholder="Mot de passe" style="width:100%" autocomplete="current-password" required><div class="row"><button class="pri grow">Entrer</button></div><div class="mut" id="lmsg" role="status"></div></form></div>
 <div id="app" hidden><main>
 <div class="row" id="weekbar"><button id="prev" aria-label="Semaine précédente">‹</button><div class="grow" id="wlabel" style="text-align:center"></div><button id="next" aria-label="Semaine suivante">›</button></div>
 <div id="note" role="status"></div>
@@ -48,8 +48,21 @@ textarea{width:100%}#note{color:var(--mut);margin-top:10px}#login{max-width:420p
 <textarea id="retapes" rows="4" placeholder="Préparation (facultatif)" style="margin-top:8px"></textarea>
 <div class="row"><button class="pri">Enregistrer</button><button type="button" id="rcancel">Annuler</button></div></form>
 <div id="rlist"></div></section>
+<section id="agenda" hidden>
+<form id="fa" class="card"><h2 id="ahead">Ajouter à l'agenda</h2>
+<select id="atype" aria-label="Type" style="width:100%"><option value="maison">🏡 Séjour à la maison familiale</option><option value="rencontre">🤝 On se voit</option></select>
+<div class="row"><label class="grow">Du <input id="adeb" type="date" required style="width:100%"></label><label class="grow">Au <input id="afin" type="date" style="width:100%"></label></div>
+<input id="atitre" style="width:100%" placeholder="Quoi (ex. anniversaire de mamie)" maxlength="80">
+<input id="aqui" list="foyers" style="width:100%;margin-top:8px" placeholder="Qui ?" maxlength="80"><datalist id="foyers"></datalist>
+<input id="anote" style="width:100%;margin-top:8px" placeholder="Note (ex. on apporte les draps)" maxlength="300">
+<label class="row" id="apriv"><input type="checkbox" id="aprive"> Privé (visible par le compte famille seulement)</label>
+<div class="row"><button class="pri grow">Enregistrer</button><button type="button" id="acancel">Annuler</button></div></form>
+<div id="alist"></div>
+<form id="fm" class="card"><h2>Accès de la famille élargie</h2><div class="mut">Crée d'abord le compte dans Supabase (Authentication &gt; Users), par exemple papi@maison.local, puis autorise-le ici.</div><div id="mlist"></div>
+<input id="mid" style="width:100%" placeholder="Identifiant (ex. papi)" autocapitalize="none" required><input id="mnom" style="width:100%;margin-top:8px" placeholder="Nom affiché (ex. Papi et Mamie)" required><div class="row"><button class="pri grow">Autoriser</button></div><div class="mut" id="mmsg" role="status"></div></form>
+<button id="logout" style="width:100%">Se déconnecter</button></section>
 </main>
-<nav><button data-t="semaine">Semaine</button><button data-t="courses">Courses</button><button data-t="recettes">Recettes</button></nav></div>
+<nav><button data-t="semaine">Semaine</button><button data-t="courses">Courses</button><button data-t="recettes">Recettes</button><button data-t="agenda">Agenda</button></nav></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script>
@@ -57,7 +70,7 @@ const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const monday=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
-const S={tab:'semaine',week:iso(monday()),edit:null,recettes:{},menus:{},events:{},extras:{},coches:{},magasins:{},stock:{},open:{}};
+const S={tab:'semaine',week:iso(monday()),edit:null,recettes:{},menus:{},events:{},extras:{},coches:{},magasins:{},stock:{},open:{},agenda:[],membres:[],famille:true,moi:{},aedit:null};
 const CFG=window.CONFIG||{};
 const sb=CFG.url&&!CFG.url.includes('VOTRE')?supabase.createClient(CFG.url,CFG.key):null;
 const subs={};
@@ -166,7 +179,7 @@ const menuText=()=>days().map(d=>{const l=[['midi','Midi'],['soir','Soir']].map(
 $('copymenu').onclick=()=>{const m=menuText();if(!m){$('note').textContent='Aucun repas prévu cette semaine.';return}navigator.clipboard.writeText('MENUS\n'+m).then(()=>$('copymenu').textContent='Menus copiés ✓').catch(()=>$('note').textContent='Copie refusée par le navigateur.')};
 $('copyweek').onclick=()=>{const m=menuText(),c=shopText(),t=[m&&'REPAS\n'+m,c&&'COURSES\n\n'+c].filter(Boolean).join('\n\n');if(!t){$('note').textContent='Rien à copier pour cette semaine.';return}navigator.clipboard.writeText(t).then(()=>$('copyweek').textContent='Copié ✓ Colle-le dans ta note').catch(()=>$('note').textContent='Copie refusée par le navigateur.')};
 const draw=()=>{drawWeek();drawShop();drawRecipes()};
-function show(t){S.tab=t;for(const s of ['semaine','courses','recettes'])$(s).hidden=s!==t;$('weekbar').hidden=t==='recettes';$('fill').hidden=t!=='semaine';$('copybar').hidden=t!=='semaine';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel',b.dataset.t===t))}
+function show(t){S.tab=t;for(const s of ['semaine','courses','recettes','agenda'])$(s).hidden=s!==t;$('weekbar').hidden=t==='recettes'||t==='agenda';$('fill').hidden=t!=='semaine';$('copybar').hidden=t!=='semaine';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel',b.dataset.t===t))}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{show(b.dataset.t);scrollTo(0,0)});
 const shift=n=>{$('copymenu').textContent='Copier les menus';$('copyweek').textContent='Menus + courses';$('copy').textContent='Copier toute la liste';const d=new Date(S.week+'T12:00');d.setDate(d.getDate()+n);S.week=iso(d);document.activeElement.blur();draw()};
 $('prev').onclick=()=>shift(-7);$('next').onclick=()=>shift(7);
@@ -174,15 +187,52 @@ $('fx').onsubmit=async e=>{e.preventDefault();const v=$('xnom').value.trim();if(
 const resetR=()=>{S.edit=null;$('fr').reset();drawRecipes()};$('rcancel').onclick=resetR;
 $('fr').onsubmit=async e=>{e.preventDefault();const nom=$('rnom').value.trim();if(nom&&await save('recettes',S.edit||newId(),{nom,ingredients:$('ring').value.split('\n').map(s=>s.trim()).filter(Boolean),etapes:$('retapes').value.trim()}))resetR()};
 
+const jour=v=>new Date(v+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+const memeTemps=e=>e.type!=='maison'?[]:S.agenda.filter(o=>o.id!==e.id&&o.type==='maison'&&o.qui!==e.qui&&o.debut<=e.fin&&e.debut<=o.fin).map(o=>o.qui);
+function drawAgenda(){
+ const today=iso(new Date()),list=S.agenda.filter(e=>e.fin>=today),out=[];let month='';
+ for(const e of list){
+  const m=new Date(e.debut+'T12:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});if(m!==month){month=m;out.push(el('h2',{textContent:m,style:'margin:18px 4px 0'}))}
+  const head=el('div',{className:'row'},el('strong',{className:'grow',textContent:(e.type==='maison'?'🏡 '+e.qui:'🤝 '+(e.titre||'On se voit'))+(e.prive?' 🔒':'')}));
+  if(S.famille||e.owner===S.moi.uid){const b=el('button',{type:'button',textContent:'Modifier'});b.onclick=()=>{S.aedit=e.id;$('ahead').textContent='Modifier';$('atype').value=e.type;$('adeb').value=e.debut;$('afin').value=e.fin;$('atitre').value=e.titre;$('aqui').value=e.qui;$('anote').value=e.note;$('aprive').checked=e.prive;$('fa').scrollIntoView()};
+   head.append(b,delBtn(async()=>{const {error}=await sb.from('agenda').delete().eq('id',e.id);if(error)fail();loadAgenda()}))}
+  const card=el('div',{className:'card'},head,el('div',{textContent:e.debut===e.fin?jour(e.debut):jour(e.debut)+' → '+jour(e.fin)}));
+  const sub=[e.type==='maison'?e.titre:e.qui,e.note].filter(Boolean).join(' · ');if(sub)card.append(el('div',{className:'mut',textContent:sub}));
+  const o=memeTemps(e);if(o.length)card.append(el('div',{style:'color:var(--acc);font-weight:700',textContent:'⚠️ En même temps que '+[...new Set(o)].join(', ')}));
+  out.push(card)}
+ $('alist').replaceChildren(...(out.length?out:[el('p',{className:'mut',textContent:'Rien de prévu pour le moment.'})]));
+ $('foyers').replaceChildren(...S.membres.map(x=>el('option',{value:x.nom})));
+ $('mlist').replaceChildren(...S.membres.map(x=>el('div',{className:'row'},el('span',{className:'grow',textContent:x.nom+' ('+x.identifiant+')'}),delBtn(async()=>{const {error}=await sb.from('membres').delete().eq('uid',x.uid);if(error)fail();loadAgenda()}))));
+}
+async function loadAgenda(){
+ const [a,m]=await Promise.all([sb.from('agenda').select('*').order('debut'),sb.from('membres').select('*').order('nom')]);
+ if(a.error||m.error){$('note').textContent='Lecture de l\'agenda impossible. Vérifie ta connexion.';return}
+ S.agenda=a.data;S.membres=m.data;
+ if(!S.famille){S.moi.nom=m.data.find(x=>x.uid===S.moi.uid)?.nom;$('fa').hidden=!S.moi.nom;if(!S.moi.nom)$('note').textContent='Ce compte n\'a pas encore accès. Demande au compte famille de l\'autoriser.';else{$('aqui').value||=S.moi.nom;$('note').textContent=''}}
+ drawAgenda()}
+const resetA=()=>{S.aedit=null;$('fa').reset();$('ahead').textContent='Ajouter à l\'agenda';if(!S.famille)$('aqui').value=S.moi.nom||''};$('acancel').onclick=resetA;
+$('fa').onsubmit=async ev=>{ev.preventDefault();const debut=$('adeb').value,fin=$('afin').value||debut,qui=(S.famille?$('aqui').value.trim():S.moi.nom)||'Nous';
+ if(fin<debut){$('note').textContent='La date de fin est avant le début.';return}
+ const row={type:$('atype').value,debut,fin,qui,titre:$('atitre').value.trim(),note:$('anote').value.trim(),prive:S.famille&&$('aprive').checked};
+ const {error}=await (S.aedit?sb.from('agenda').update(row).eq('id',S.aedit):sb.from('agenda').insert(row));
+ if(error){fail();return}$('note').textContent='';resetA();loadAgenda()};
+$('fm').onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.rpc('ajouter_foyer',{p_identifiant:$('mid').value,p_nom:$('mnom').value});
+ $('mmsg').textContent=!error?'Accès autorisé ✓':/introuvable/.test(error.message)?'Compte introuvable : crée-le d\'abord dans Supabase.':'Échec, réessaie.';if(!error){$('fm').reset();loadAgenda()}};
+$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+
 let started=false;
-function open_(){$('login').hidden=true;$('app').hidden=false;if(started)return reloadAll();started=true;db=adapter;
+function open_(user){$('login').hidden=true;$('app').hidden=false;if(started){loadAgenda();if(S.famille)reloadAll();return}started=true;db=adapter;
+ S.moi={uid:user.id};S.famille=user.email===CFG.email;
+ sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'agenda'},loadAgenda).subscribe();
+ if(!S.famille){$('fill').hidden=true;document.querySelector('nav').hidden=true;$('fm').hidden=true;$('apriv').hidden=true;$('aqui').hidden=true;show('agenda');loadAgenda();return}
+ loadAgenda();
  for(const c of ['recettes','menus','events','extras','coches','magasins','stock'])db.collection(c).onSnapshot(q=>{S[c]=Object.fromEntries(q.docs.map(x=>[x.id,x.data()]));$('note').textContent='';draw()},()=>{$('note').textContent='Lecture impossible. Vérifie ta connexion.'});
  sb.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{const c=p.new?.collection||p.old?.collection;c&&subs[c]?load(c):reloadAll()}).subscribe()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&started)reloadAll()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&started){loadAgenda();if(S.famille)reloadAll()}});
 $('flog').onsubmit=async e=>{e.preventDefault();if(!sb){$('lmsg').textContent='config.js n\'est pas rempli.';return}$('lmsg').textContent='Connexion…';
- const {error}=await sb.auth.signInWithPassword({email:CFG.email,password:$('pw').value});if(error){$('lmsg').textContent=error.status===400?'Mot de passe incorrect.':'Connexion impossible (projet en pause ?).';return}$('pw').value='';$('lmsg').textContent='';open_()};
+ const {data,error}=await sb.auth.signInWithPassword({email:(w=>!w?CFG.email:w.includes('@')?w:w+'@maison.local')($('who').value.trim().toLowerCase()),password:$('pw').value});if(error){$('lmsg').textContent=error.status===400?'Mot de passe incorrect.':'Connexion impossible (projet en pause ?).';return}$('pw').value='';$('lmsg').textContent='';open_(data.user)};
 draw();show(S.tab);
-sb?.auth.getSession().then(({data})=>data.session&&open_());
+sb?.auth.getSession().then(({data})=>data.session&&open_(data.session.user));
 </script>
 </body>
 </html>

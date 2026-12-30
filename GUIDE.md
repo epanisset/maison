@@ -27,3 +27,9 @@ Ouvrir l'adresse dans Chrome > menu ⋮ > "Ajouter à l'écran d'accueil". Saisi
 - "Connexion impossible" : projet Supabase en pause (le relancer depuis le tableau de bord) ou `config.js` erroné.
 - Idées en échec : Edge Functions > idees > Logs. Si le modèle n'existe plus, ajouter un secret `GEMINI_MODEL`
   avec le nom d'un modèle Flash gratuit affiché dans AI Studio.
+
+## Agenda partagé avec la famille élargie
+1. SQL Editor : exécuter `agenda.sql` (une seule fois, après `supabase.sql`).
+2. Pour chaque foyer : Authentication > Users > Add user, e-mail `identifiant@maison.local`, cocher "Auto Confirm User".
+3. Dans l'appli, compte familial > Agenda > Accès de la famille élargie : saisir l'identifiant et le nom affiché.
+4. Le foyer se connecte avec son identifiant et son mot de passe : il ne voit que l'agenda (hors entrées privées).
